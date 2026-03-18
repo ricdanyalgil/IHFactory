@@ -1,0 +1,77 @@
+# ===========================
+# Xcode
+# ===========================
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcworkspace/contents.xcworkspacedata
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xccheckout
+*.moved-aside
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+
+# ===========================
+# Swift Package Manager
+# ===========================
+.build/
+.swiftpm/
+SourcePackages/
+
+# ===========================
+# Firebase
+# ===========================
+# IMPORTANT: Never commit GoogleService-Info.plist
+GoogleService-Info.plist
+serviceAccountKey.json
+.firebaserc
+.firebase/
+
+# ===========================
+# Node / Cloud Functions
+# ===========================
+functions/node_modules/
+scripts/node_modules/
+node_modules/
+npm-debug.log
+yarn-debug.log
+yarn-error.log
+
+# ===========================
+# Environment & Secrets
+# ===========================
+.env
+.env.local
+*.key
+*.pem
+
+# ===========================
+# macOS
+# ===========================
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+.DocumentRevisions-V100
+.fseventsd
+.TemporaryItems
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# ===========================
+# Google Drive sync artifacts
+# ===========================
+*.gdoc
+*.gsheet
+Icon\r

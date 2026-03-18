@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -----------------------------------------------------------------------
+    // Helper functions
+    // -----------------------------------------------------------------------
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function role() {
+      return userDoc().role;
+    }
+
+    function isAdmin() {
+      return isAuth() && role() == 'Administrador';
+    }
+
+    function isOperator() {
+      return isAuth() && role() == 'Operador';
+    }
+
+    function isAdminOrOperator() {
+      return isAdmin() || isOperator();
+    }
+
+    function isClient() {
+      return isAuth() && role() == 'Cliente';
+    }
+
+    function clientCompanyId() {
+      return userDoc().companyId;
+    }
+
+    // -----------------------------------------------------------------------
+    // /users collection
+    // -----------------------------------------------------------------------
+    match /users/{userId} {
+      // Users can read their own profile
+      allow read: if isAuth() && (request.auth.uid == userId || isAdminOrOperator());
+      // Only admins can create / update users
+      allow create: if isAdmin();
+      // Users can update own profile (limited fields); admins can update all
+      allow update: if isAdmin()
+                    || (isAuth() && request.auth.uid == userId
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['mustChangePassword']));
+      allow delete: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // /companies collection
+    // -----------------------------------------------------------------------
+    match /companies/{companyId} {
+      // Admin & operator can read all companies
+      allow read: if isAdminOrOperator();
+      // Client only reads their own company
+      allow read: if isClient() && clientCompanyId() == companyId;
+      // Only admin can write
+      allow write: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // /products collection
+    // -----------------------------------------------------------------------
+    match /products/{productId} {
+      // Anyone authenticated can read products (visibility enforced in-app via allowedProductIds)
+      allow read: if isAuth();
+      // Only admin can write
+      allow write: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // /categories collection
+    // -----------------------------------------------------------------------
+    match /categories/{categoryId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // /paymentRules collection
+    // -----------------------------------------------------------------------
+    match /paymentRules/{ruleId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // /orders collection
+    // -----------------------------------------------------------------------
+    match /orders/{orderId} {
+      // Admin & operator can read all orders
+      allow read: if isAdminOrOperator();
+
+      // Client can only read orders belonging to their company
+      allow read: if isClient()
+                  && resource.data.companyId == clientCompanyId();
+
+      // Admin & operator can create/update orders
+      allow create, update: if isAdminOrOperator();
+
+      // Client can create an order only for their own company
+      allow create: if isClient()
+                    && request.resource.data.companyId == clientCompanyId()
+                    && request.resource.data.createdByUserId == request.auth.uid
+                    // Clients can only set these statuses on creation
+                    && request.resource.data.orderStatus in ['Rascunho', 'Enviado'];
+
+      // Client cannot update orders (status changes done by admin/operator)
+      allow delete: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // /customPrices collection
+    // -----------------------------------------------------------------------
+    match /customPrices/{priceId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // /permissions collection (operator permissions)
+    // -----------------------------------------------------------------------
+    match /permissions/{permissionId} {
+      allow read: if isAdminOrOperator();
+      allow write: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // /auditLogs collection (append-only)
+    // -----------------------------------------------------------------------
+    match /auditLogs/{logId} {
+      allow read:   if isAdminOrOperator();
+      allow create: if isAuth(); // Cloud Functions also write here
+      allow update, delete: if false; // Immutable
+    }
+
+    // -----------------------------------------------------------------------
+    // /notifications collection
+    // -----------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      // User can read their own notifications
+      allow read: if isAuth()
+                  && resource.data.userId == request.auth.uid;
+      // Admin & Cloud Functions create notifications
+      allow create: if isAdminOrOperator();
+      // User can mark as read
+      allow update: if isAuth()
+                    && resource.data.userId == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isAdmin();
+    }
+  }
+}
